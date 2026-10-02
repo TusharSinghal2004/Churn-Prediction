@@ -1,0 +1,15 @@
+{
+    "recency": "Days since last order as of snapshot date",
+    "freq_90d": "Number of orders in trailing 90-day window",
+    "freq_180d": "Number of orders in trailing 180-day window",
+    "freq_365d": "Number of orders in trailing 365-day window",
+    "total_spend": "Total spend across all historical orders",
+    "aov": "Average order value",
+    "spend_trend": "Difference between spend in last 90d vs prior 90d",
+    "interval_var": "Variance of days between consecutive orders",
+    "discount_dependency_ratio": "Proportion of orders where a discount was used",
+    "category_diversity": "Number of distinct product categories purchased",
+    "tenure": "Days since signup date as of snapshot date",
+    "recency_vs_avg_interval": "Difference between current recency and historical average order interval",
+    "channel": "Acquisition channel"
+}

@@ -1,0 +1,39 @@
+features:
+  recency: "Days since last purchase"
+  freq_90d: "Purchases in last 90 days"
+  freq_180d: "Purchases in last 180 days"
+  freq_365d: "Purchases in last 365 days"
+  total_spend: "Total historical spend"
+  aov: "Average Order Value"
+  spend_trend: "Recent spend vs prior 90 days"
+  interval_var: "Variance in order intervals"
+  discount_dependency_ratio: "Mostly buys with discounts"
+  category_diversity: "Purchases across many categories"
+  tenure: "Days since first purchase"
+  recency_vs_avg_interval: "Current delay vs typical interval"
+
+recommendations:
+  recency:
+    action_id: "winback_email"
+    title: "Send Win-back Campaign"
+    channel: "email"
+    message_angle: "We miss you, here is 15% off"
+    min_contribution: 0.1
+  discount_dependency_ratio:
+    action_id: "discount_alert"
+    title: "Send targeted discount"
+    channel: "sms"
+    message_angle: "Flash sale on your favorite items"
+    min_contribution: 0.1
+  spend_trend:
+    action_id: "vip_outreach"
+    title: "VIP Check-in"
+    channel: "email"
+    message_angle: "Check out our newest collection"
+    min_contribution: 0.1
+  default:
+    action_id: "general_reengagement"
+    title: "General Re-engagement"
+    channel: "email"
+    message_angle: "New arrivals you might like"
+    min_contribution: 0.0

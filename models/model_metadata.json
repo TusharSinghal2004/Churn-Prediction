@@ -1,0 +1,40 @@
+{
+    "model_version": "1.0.0",
+    "training_date": "2026-10-01",
+    "data_window": "Train: <= 2023-04-01, Test: <= 2023-10-01",
+    "hyperparameters": {
+        "n_estimators": 196,
+        "max_depth": 7,
+        "learning_rate": 0.022337523496963267,
+        "subsample": 0.6975732410405218,
+        "colsample_bytree": 0.9221332956957313,
+        "scale_pos_weight": 0.5561330561330561,
+        "random_state": 42,
+        "eval_metric": "aucpr"
+    },
+    "metrics": {
+        "roc_auc": 0.9889779245398399,
+        "pr_auc": 0.9945981053527615,
+        "train_churn_base_rate": 0.642618570474282,
+        "scale_pos_weight": 0.5561330561330561
+    },
+    "features": [
+        "recency",
+        "freq_90d",
+        "freq_180d",
+        "freq_365d",
+        "total_spend",
+        "aov",
+        "spend_trend",
+        "interval_var",
+        "discount_dependency_ratio",
+        "category_diversity",
+        "tenure",
+        "recency_vs_avg_interval",
+        "channel_email",
+        "channel_organic",
+        "channel_paid_search",
+        "channel_referral",
+        "channel_social"
+    ]
+}

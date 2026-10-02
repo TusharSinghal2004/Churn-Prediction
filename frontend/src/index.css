@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #F5F6F8;
+  --color-surface: #FFFFFF;
+  --color-ink: #14212B;
+  --color-ink-2: #4A5967;
+  --color-ink-3: #7B8794;
+  --color-line: #E3E7EC;
+  
+  --color-accent: #0B6E66;
+  --color-accent-ink: #064B45;
+  --color-accent-soft: #E2F2F0;
+  
+  --color-risk-high: #C2410C;
+  --color-risk-high-soft: #FDEBDD;
+  --color-risk-med: #A16207;
+  --color-risk-med-soft: #FBF0D3;
+  --color-risk-low: #2F6F4F;
+  --color-risk-low-soft: #E3F1E9;
+
+  --font-manrope: 'Manrope', "Segoe UI", system-ui, sans-serif;
+  
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+@layer base {
+  html, body {
+    @apply h-full;
+  }
+  
+  body {
+    @apply font-manrope bg-paper text-ink text-[14px] leading-relaxed;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    font: inherit;
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

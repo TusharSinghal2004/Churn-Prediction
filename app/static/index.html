@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Churn Predictor Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="background-elements">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+    
+    <div class="container">
+        <header>
+            <h1>Churn Analytics</h1>
+            <p>Upload your customer data, train the model, and discover actionable retention strategies.</p>
+        </header>
+
+        <section class="about-section glass-panel">
+            <div class="about-content">
+                <h2>How it Works</h2>
+                <p>
+                    This platform helps you proactively prevent customer churn using Machine Learning. 
+                    Upload your customer data, and our backend automatically trains an <strong>XGBoost</strong> model 
+                    to learn the unique patterns of attrition in your business. 
+                </p>
+                <p>
+                    We then evaluate your customers' churn probability and leverage <strong>SHAP</strong> (SHapley Additive exPlanations) 
+                    to extract the top personalized risk drivers, instantly mapping them to targeted retention strategies!
+                </p>
+            </div>
+        </section>
+
+
+        <section class="upload-section glass-panel">
+            <div class="upload-area" id="drop-zone">
+                <input type="file" id="csv-file" accept=".csv" class="hidden-input">
+                <label for="csv-file" class="upload-label">
+                    <div class="icon">📁</div>
+                    <span id="file-name">Drag & drop your raw transaction CSV</span>
+                </label>
+            </div>
+            
+            <div id="mapping-section" class="hidden" style="width: 100%; margin-top: 1rem; text-align: left;">
+                <h3 style="margin-bottom: 0.5rem; color: var(--text-primary); font-size: 1.2rem;">Map Your Columns</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.95rem;">Select the column from your CSV that corresponds to our required fields.</p>
+                <div id="mapping-container" style="display: grid; gap: 1rem;">
+                    <!-- Mapping fields generated here -->
+                </div>
+            </div>
+
+            <button id="train-btn" class="primary-btn hidden" disabled>Compute Features & Train Model</button>
+            <div id="loading" class="hidden">
+                <div class="spinner"></div>
+                <span>Training model & generating insights... (This may take a few seconds)</span>
+            </div>
+        </section>
+
+        <section id="results-section" class="hidden">
+            <div class="results-header">
+                <h2>High-Risk Customers</h2>
+                <div class="stats glass-panel">
+                    <span id="total-scanned">0</span> Customers Analyzed
+                </div>
+            </div>
+            
+            <div class="table-container glass-panel">
+                <table id="results-table">
+                    <thead>
+                        <tr>
+                            <th>Customer ID</th>
+                            <th>Churn Risk</th>
+                            <th>Risk Tier</th>
+                            <th>Top Drivers & Recommendations</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-body">
+                        <!-- Rows go here -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

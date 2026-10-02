@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retain – UI mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+HANDOFF NOTES FOR THE IMPLEMENTING AGENT
+Stack: React + Vite + Tailwind + Recharts + TanStack Query. Map the CSS variables below into tailwind.config theme tokens.
+Font: Manrope (400-800), numbers use font-variant-numeric: tabular-nums.
+Screens here: Overview, Customers (+ detail drawer), Cohorts, Model health.
+Screens NOT mocked (build per docs/PHASE2 prompt, reuse these components): Onboarding/Connect, Segments, Settings.
+Data per screen: Overview -> /overview, /segments; Customers -> /customers, /customers/{id}, /customers/export.csv;
+Cohorts -> /cohorts; Model health -> /model, PATCH /settings. All numbers below are placeholders; never hardcode in the real app.
+Every screen needs loading / empty / error / insufficient_data states. Reconnect banner (toggle in sidebar) is persistent when status=reauth_required.
+-->
+<style>
+:root{
+  --paper:#F5F6F8; --surface:#FFFFFF; --ink:#14212B; --ink-2:#4A5967; --ink-3:#7B8794; --line:#E3E7EC;
+  --accent:#0B6E66; --accent-ink:#064B45; --accent-soft:#E2F2F0;
+  --risk-high:#C2410C; --risk-high-soft:#FDEBDD; --risk-med:#A16207; --risk-med-soft:#FBF0D3; --risk-low:#2F6F4F; --risk-low-soft:#E3F1E9;
+  --r-sm:6px; --r-md:10px; --r-lg:14px;
+  --shadow:0 1px 2px rgba(20,33,43,.06);
+  --sidebar:232px;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Manrope,"Segoe UI",system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:var(--sidebar) 1fr;min-height:100%}
+/* sidebar */
+.side{background:var(--ink);color:#C9D3DC;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:17px;padding:0 8px 16px}
+.brand i{width:26px;height:26px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-style:normal;font-size:13px}
+.store{background:rgba(255,255,255,.07);border-radius:var(--r-md);padding:10px 12px;margin-bottom:12px;font-size:13px}
+.store b{display:block;color:#fff;font-weight:600}
+.store span{font-size:12px;color:#9FB0BE}
+.nav{background:none;border:0;color:inherit;text-align:left;padding:9px 12px;border-radius:var(--r-sm);font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center}
+.nav:hover{background:rgba(255,255,255,.07)}
+.nav[aria-current=page]{background:#fff;color:var(--ink)}
+.side .grow{flex:1}
+.ghost{font-size:12px;color:#9FB0BE;background:none;border:1px dashed rgba(255,255,255,.25);border-radius:var(--r-sm);padding:7px 10px}
+/* main */
+.main{min-width:0}
+.top{display:flex;align-items:center;gap:12px;padding:14px 28px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top h1{font-size:18px;font-weight:700;flex:1}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink)}
+.pill.demo{background:var(--risk-med-soft);color:var(--risk-med)}
+.sync{font-size:12px;color:var(--ink-3)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;border-radius:var(--r-sm);font-weight:600;font-size:13px}
+.btn:hover{background:var(--paper)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-ink)}
+.banner{display:none;background:var(--risk-high-soft);color:var(--risk-high);padding:10px 28px;font-weight:600;align-items:center;gap:14px;border-bottom:1px solid #F3C9A8}
+.banner.on{display:flex}
+.banner .btn{border-color:var(--risk-high);color:var(--risk-high)}
+section.screen{display:none;padding:24px 28px 48px;max-width:1240px}
+section.screen.on{display:block}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:28px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:26px 28px;box-shadow:var(--shadow)}
+.hero .label{color:var(--ink-2);font-weight:600}
+.hero .big{font-size:48px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0}
+.delta{font-size:13px;font-weight:600}
+.delta.up{color:var(--risk-high)} .delta.down{color:var(--risk-low)}
+.ladder{display:flex;flex-direction:column;justify-content:center;gap:10px}
+.ladder h3{font-size:13px;font-weight:700;color:var(--ink-2)}
+.seg-bar{display:flex;height:34px;border-radius:var(--r-sm);overflow:hidden;gap:2px}
+.seg-bar div{display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--ink-2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px;box-shadow:var(--shadow)}
+.card .label{color:var(--ink-2);font-size:13px;font-weight:600}
+.card .val{font-size:26px;font-weight:700;margin:2px 0}
+.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}
+h2{font-size:15px;font-weight:700;margin-bottom:12px}
+.reason-row{display:grid;grid-template-columns:1fr 46px;gap:10px;align-items:center;margin-bottom:12px;font-size:13px}
+.reason-row .track{height:6px;background:var(--paper);border-radius:9px;margin-top:5px;overflow:hidden}
+.reason-row .track span{display:block;height:100%;background:var(--accent);border-radius:9px}
+.reason-row em{font-style:normal;text-align:right;color:var(--ink-2);font-weight:600}
+/* table */
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;align-items:center}
+.tools input,.tools select,.field input{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:7px 10px;font:inherit;font-size:13px;color:var(--ink)}
+.tools .sp{flex:1}
+.tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.tbl th{text-align:left;font-size:12px;font-weight:700;color:var(--ink-2);padding:10px 14px;background:#FAFBFC;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr.row{cursor:pointer} .tbl tr.row:hover td{background:#FAFBFC}
+.tbl tr:last-child td{border-bottom:0}
+.num{text-align:right}
+.who b{display:block;font-weight:600} .who span{font-size:12px;color:var(--ink-3)}
+.prob{display:flex;align-items:center;gap:8px;min-width:120px}
+.prob .track{flex:1;height:6px;background:var(--paper);border-radius:9px;overflow:hidden}
+.prob .track span{display:block;height:100%;border-radius:9px}
+.prob b{width:36px;font-weight:700}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--paper);color:var(--ink-2);margin:2px 4px 2px 0;white-space:nowrap}
+.hi{background:var(--risk-high)} .md{background:var(--risk-med)} .lo{background:var(--risk-low)}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--ink-2);font-size:13px}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(20,33,43,.35);display:none;z-index:20}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--surface);z-index:21;transform:translateX(100%);transition:transform .22s ease;padding:24px;overflow:auto;box-shadow:-8px 0 24px rgba(20,33,43,.12)}
+.drawer.on{transform:none}
+.drawer h2{font-size:18px;margin:0}
+.drawer .sub{color:var(--ink-3);margin-bottom:18px}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.stat3 div{background:var(--paper);border-radius:var(--r-sm);padding:10px}
+.stat3 span{font-size:12px;color:var(--ink-2);display:block} .stat3 b{font-size:17px}
+.contrib{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;font-size:13px;margin-bottom:9px}
+.contrib .track{height:8px;background:var(--paper);border-radius:9px;overflow:hidden}
+.contrib .track span{display:block;height:100%;background:var(--risk-high);border-radius:9px}
+.action{background:var(--accent-soft);border-radius:var(--r-md);padding:14px 16px;margin:18px 0}
+.action b{color:var(--accent-ink)} .action p{margin-top:4px;color:var(--ink-2)}
+.orders{width:100%;font-size:13px;border-collapse:collapse;margin-bottom:20px}
+.orders td{padding:6px 0;border-bottom:1px solid var(--line)}
+/* heatmap */
+.heat{display:grid;gap:3px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;overflow-x:auto}
+.heat div{padding:9px 6px;text-align:center;font-size:12.5px;font-weight:600;border-radius:4px;min-width:54px}
+.heat .hd{color:var(--ink-2);background:none;font-weight:700}
+.heat .rl{text-align:left;color:var(--ink);background:none;min-width:120px}
+.take{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-md);padding:12px 16px;margin-bottom:14px;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;margin-bottom:14px}
+.seg button{border:0;background:var(--surface);padding:7px 14px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+/* model */
+.m4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.m4 .card small{color:var(--ink-3);font-size:12px;display:block}
+.field{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.field input{width:90px}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .store,.side .grow,.ghost{display:none}
+  .hero,.cols{grid-template-columns:1fr} .kpis,.m4{grid-template-columns:1fr 1fr}
+  .top,.banner,section.screen{padding-left:16px;padding-right:16px}
+  .tbl{display:block;overflow-x:auto}
+}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i>R</i>Retain</div>
+    <div class="store"><b>Lumen Tea Co.</b><span>lumen-tea.myshopify.com</span></div>
+    <button class="nav" data-go="overview" aria-current="page">Overview</button>
+    <button class="nav" data-go="customers">Customers</button>
+    <button class="nav" data-go="segments">Segments</button>
+    <button class="nav" data-go="cohorts">Cohorts</button>
+    <button class="nav" data-go="model">Model health</button>
+    <div class="grow"></div>
+    <button class="nav" data-go="settings">Settings</button>
+    <button class="ghost" id="tglBanner">Preview reconnect banner</button>
+  </aside>
+
+  <div class="main">
+    <div class="banner" id="banner" role="alert">Shopify access expired. Data shown was last updated Oct 1. <button class="btn">Reconnect Shopify</button></div>
+    <header class="top">
+      <h1 id="title">Overview</h1>
+      <span class="pill demo">Demo data</span>
+      <span class="sync">Synced 2 hours ago · next retrain 2:00 AM</span>
+      <button class="btn primary">Sync now</button>
+    </header>
+
+    <!-- OVERVIEW -->
+    <section class="screen on" id="overview">
+      <div class="hero">
+        <div>
+          <div class="label">Revenue at risk in the next 74 days</div>
+          <div class="big">$48,320</div>
+          <div class="delta up">▲ $3,100 more than last run</div>
+        </div>
+        <div class="ladder">
+          <h3>Where the risk sits, by customer segment</h3>
+          <div class="seg-bar" role="img" aria-label="Revenue at risk by segment: At risk $21,400, Hibernating $12,900, Loyal $9,800, Champions $3,100, New $1,120">
+            <div style="flex:21400;background:#C2410C">$21.4k</div>
+            <div style="flex:12900;background:#D9822B">$12.9k</div>
+            <div style="flex:9800;background:#0B6E66">$9.8k</div>
+            <div style="flex:3100;background:#4B7F9E"></div>
+            <div style="flex:1120;background:#8FA3B3"></div>
+          </div>
+          <div class="legend">
+            <span><i style="background:#C2410C"></i>At risk</span><span><i style="background:#D9822B"></i>Hibernating</span>
+            <span><i style="background:#0B6E66"></i>Loyal</span><span><i style="background:#4B7F9E"></i>Champions</span><span><i style="background:#8FA3B3"></i>New</span>
+          </div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="card"><div class="label">Churn rate</div><div class="val">23.4%</div><div class="delta down">▼ 1.2 pts vs last run</div></div>
+        <div class="card"><div class="label">Customers at risk</div><div class="val">612</div><div class="delta up">▲ 48 vs last run</div></div>
+        <div class="card"><div class="label">Customers analysed</div><div class="val">8,940</div><div class="delta" style="color:var(--ink-3)">Orders since Jan 2024</div></div>
+      </div>
+      <div class="cols">
+        <div class="card">
+          <h2>Why customers are at risk</h2>
+          <div class="reason-row"><div>Hasn't ordered in a long time<div class="track"><span style="width:82%"></span></div></div><em>82%</em></div>
+          <div class="reason-row"><div>Spending down vs prior 90 days<div class="track"><span style="width:61%"></span></div></div><em>61%</em></div>
+          <div class="reason-row"><div>Mostly buys with discounts<div class="track"><span style="width:44%"></span></div></div><em>44%</em></div>
+          <div class="reason-row"><div>Orders getting less regular<div class="track"><span style="width:31%"></span></div></div><em>31%</em></div>
+          <div class="reason-row"><div>Fewer orders this year<div class="track"><span style="width:22%"></span></div></div><em>22%</em></div>
+        </div>
+        <div class="card">
+          <h2>Top 10 customers to save</h2>
+          <table class="tbl" style="border:0"><tbody id="topList"></tbody></table>
+          <div class="pager"><span></span><button class="btn" data-go="customers">View all customers</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section class="screen" id="customers">
+      <div class="tools">
+        <input type="search" placeholder="Search customers" aria-label="Search customers">
+        <select aria-label="Segment"><option>All segments</option><option>At risk</option><option>Hibernating</option></select>
+        <select aria-label="Action"><option>All actions</option><option>Win-back offer</option><option>We miss you email</option></select>
+        <select aria-label="Minimum risk"><option>Risk 50%+</option><option>Risk 70%+</option><option>Risk 90%+</option></select>
+        <span class="sp"></span>
+        <button class="btn">Copy customer IDs</button><button class="btn primary">Export CSV</button>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Customer</th><th>Churn risk</th><th class="num">Predicted CLV</th><th class="num">Revenue at risk ▼</th><th>Why</th><th>Recommended action</th><th>Expected next order</th></tr></thead>
+        <tbody id="custBody"></tbody>
+      </table>
+      <div class="pager"><span>Showing 1–8 of 612</span><span><button class="btn">Previous</button> <button class="btn">Next</button></span></div>
+    </section>
+
+    <section class="screen" id="segments"><div class="card"><h2>Segments</h2><p style="color:var(--ink-2)">Not mocked. Build as RFM segment cards (count, average CLV, revenue at risk). Clicking one opens Customers filtered by that segment.</p></div></section>
+
+    <!-- COHORTS -->
+    <section class="screen" id="cohorts">
+      <div class="take">Customers who first ordered in March kept buying best: 41% were still active after 3 months.</div>
+      <div class="seg" role="group" aria-label="Metric"><button aria-pressed="true">Retention %</button><button aria-pressed="false">Revenue</button></div>
+      <div class="heat" id="heat"></div>
+    </section>
+
+    <!-- MODEL -->
+    <section class="screen" id="model">
+      <div class="m4">
+        <div class="card"><div class="label">ROC-AUC</div><div class="val">0.84</div><small>How well it ranks leavers above stayers</small></div>
+        <div class="card"><div class="label">PR-AUC</div><div class="val">0.61</div><small>Accuracy when churners are rare</small></div>
+        <div class="card"><div class="label">Brier score</div><div class="val">0.118</div><small>Lower means probabilities are trustworthy</small></div>
+        <div class="card"><div class="label">Precision, top 10%</div><div class="val">74%</div><small>Of the riskiest 10%, share who really lapse</small></div>
+      </div>
+      <div class="cols">
+        <div class="card">
+          <h2>Do the percentages mean what they say?</h2>
+          <svg viewBox="0 0 300 220" width="100%" role="img" aria-label="Calibration chart: predicted risk closely tracks actual churn">
+            <rect x="36" y="10" width="250" height="180" fill="none" stroke="#E3E7EC"/>
+            <line x1="36" y1="190" x2="286" y2="10" stroke="#C9D3DC" stroke-dasharray="4 4"/>
+            <polyline fill="none" stroke="#0B6E66" stroke-width="2.5" points="46,184 76,166 106,148 136,120 166,104 196,78 226,56 256,34 276,22"/>
+            <g fill="#0B6E66"><circle cx="46" cy="184" r="3.5"/><circle cx="106" cy="148" r="3.5"/><circle cx="166" cy="104" r="3.5"/><circle cx="226" cy="56" r="3.5"/><circle cx="276" cy="22" r="3.5"/></g>
+            <text x="161" y="212" font-size="11" fill="#4A5967" text-anchor="middle">Predicted risk</text>
+            <text x="12" y="104" font-size="11" fill="#4A5967" transform="rotate(-90 12 104)" text-anchor="middle">Actual churn</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h2>How "churned" is defined for this store</h2>
+          <div class="val">74 days</div>
+          <p style="color:var(--ink-2)">Customers who haven't ordered for this long count as lost. It is set from your customers' usual time between orders.</p>
+          <div class="field"><label for="win">Override</label><input id="win" value="74"> <span>days</span><button class="btn">Save</button><button class="btn primary">Retrain now</button></div>
+          <p style="margin-top:18px;color:var(--ink-2)">Class balance: 23% churned, 77% active · Last trained today, 2:04 AM</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="settings"><div class="card"><h2>Settings</h2><p style="color:var(--ink-2)">Not mocked. Connection status, reconnect or disconnect (with confirmation), account, sign out.</p></div></section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Customer detail">
+  <button class="btn" id="closeD" style="float:right">Close</button>
+  <h2 id="dName"></h2><div class="sub" id="dSub"></div>
+  <div class="stat3" id="dStats"></div>
+  <h2>Why they're at risk</h2><div id="dWhy"></div>
+  <div class="action"><b id="dAct"></b><p id="dMsg"></p></div>
+  <h2>Recent orders</h2>
+  <table class="orders"><tr><td>Mar 4, 2026</td><td>3 items</td><td class="num">$62.00</td></tr><tr><td>Jan 19, 2026</td><td>2 items</td><td class="num">$48.50</td></tr><tr><td>Nov 2, 2025</td><td>5 items</td><td class="num">$91.20</td></tr></table>
+  <button class="btn primary">Export this customer</button>
+</aside>
+
+<script>
+const C=[
+ ["Priya Nair","#C-20418",87,1240,1079,["Hasn't ordered in 94 days","Spending down 38%"],"Win-back offer","Not expected"],
+ ["Mei Lin","#C-11873",78,1105,862,["Mostly buys with discounts"],"Personalised promotion","Nov 14"],
+ ["Daniel Okoye","#C-30021",81,980,794,["Orders getting less regular","Fewer orders this year"],"We miss you email","Nov 9"],
+ ["Sofia Alvarez","#C-08842",72,910,655,["Hasn't ordered in 71 days"],"We miss you email","Nov 20"],
+ ["Tom Becker","#C-27760",91,640,582,["Spending down 52%","Mostly buys with discounts"],"Win-back offer","Not expected"],
+ ["Aisha Khan","#C-19305",66,820,541,["Orders getting less regular"],"Reorder reminder","Nov 3"],
+ ["Lars Jensen","#C-14529",69,705,486,["Hasn't ordered in 63 days"],"We miss you email","Nov 25"],
+ ["Chen Wei","#C-22618",58,760,441,["Fewer orders this year"],"Early-access invite","Dec 2"]
+];
+const fmt=n=>"$"+n.toLocaleString("en-US");
+const cls=p=>p>=75?"hi":p>=60?"md":"lo";
+document.getElementById("custBody").innerHTML=C.map((c,i)=>`<tr class="row" tabindex="0" data-i="${i}">
+ <td class="who"><b>${c[0]}</b><span>${c[1]}</span></td>
+ <td><div class="prob"><b>${c[2]}%</b><div class="track"><span class="${cls(c[2])}" style="width:${c[2]}%"></span></div></div></td>
+ <td class="num">${fmt(c[3])}</td><td class="num"><b>${fmt(c[4])}</b></td>
+ <td>${c[5].map(r=>`<span class="chip">${r}</span>`).join("")}</td><td>${c[6]}</td><td>${c[7]}</td></tr>`).join("");
+document.getElementById("topList").innerHTML=C.slice(0,6).map(c=>`<tr><td class="who"><b>${c[0]}</b><span>${c[5][0]}</span></td><td class="num"><b>${fmt(c[4])}</b></td><td class="num">${c[2]}%</td></tr>`).join("");
+// cohorts
+const rows=[["Jan 2026",.13,7],["Feb 2026",.12,6],["Mar 2026",.09,5],["Apr 2026",.14,4],["May 2026",.15,3],["Jun 2026",.16,2],["Jul 2026",.18,1]];
+let h='<div class="hd"></div>'+[0,1,2,3,4,5,6].map(m=>`<div class="hd">M${m}</div>`).join("");
+rows.forEach(r=>{h+=`<div class="rl">${r[0]}</div>`;for(let m=0;m<7;m++){if(m>=r[2]){h+="<div></div>";continue}
+ const v=m?Math.round(100*Math.exp(-r[1]*m*1.3)*(m?0.62+.0*m:1)):100;const t=v/100;
+ h+=`<div style="background:rgba(11,110,102,${.1+t*.8});color:${t>.5?"#fff":"#064B45"}">${v}%</div>`}});
+const heat=document.getElementById("heat");heat.style.gridTemplateColumns="120px repeat(7,1fr)";heat.innerHTML=h;
+// nav
+const titles={overview:"Overview",customers:"Customers",segments:"Segments",cohorts:"Cohorts",model:"Model health",settings:"Settings"};
+function go(id){document.querySelectorAll("section.screen").forEach(s=>s.classList.toggle("on",s.id===id));
+ document.querySelectorAll(".nav").forEach(n=>n.toggleAttribute("aria-current",n.dataset.go===id));
+ document.querySelectorAll(".nav[aria-current]").forEach(n=>n.setAttribute("aria-current","page"));
+ document.getElementById("title").textContent=titles[id];scrollTo(0,0)}
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go)});
+// drawer
+const D=document.getElementById("drawer"),S=document.getElementById("scrim");
+function open(i){const c=C[i];dName.textContent=c[0];dSub.textContent=c[1]+" · Customer since Aug 2024";
+ dStats.innerHTML=`<div><span>Churn risk</span><b>${c[2]}%</b></div><div><span>Predicted CLV</span><b>${fmt(c[3])}</b></div><div><span>At risk</span><b>${fmt(c[4])}</b></div>`;
+ dWhy.innerHTML=c[5].map((r,k)=>`<div class="contrib"><span>${r}</span><div class="track"><span style="width:${70-k*28}%"></span></div><b>+${(0.31-k*.12).toFixed(2)}</b></div>`).join("");
+ dAct.textContent=c[6];dMsg.textContent="Message angle: acknowledge a gap since their last order and offer a reason to come back, not a blanket discount.";
+ D.classList.add("on");S.classList.add("on");closeD.focus()}
+function shut(){D.classList.remove("on");S.classList.remove("on")}
+custBody.addEventListener("click",e=>{const r=e.target.closest("tr");if(r)open(r.dataset.i)});
+custBody.addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest("tr");if(r)open(r.dataset.i)}});
+S.onclick=closeD.onclick=shut;addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
+tglBanner.onclick=()=>banner.classList.toggle("on");
+</script>
+</body>
+</html>

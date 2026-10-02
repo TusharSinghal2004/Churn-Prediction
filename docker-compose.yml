@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: churnuser
+      POSTGRES_PASSWORD: churnpassword
+      POSTGRES_DB: churndb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://churnuser:churnpassword@db:5432/churndb
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET_KEY=supersecretkey123
+      - CREDENTIALS_ENCRYPTION_KEY=gI1C_Vp9f0hP3L4TzS0A8jM2BvX7wN9kH3rZ6xQ4uLw=
+      - SHOPIFY_CLIENT_ID=test
+      - SHOPIFY_CLIENT_SECRET=test
+      - SHOPIFY_API_VERSION=2024-01
+      - SHOPIFY_SCOPES=read_orders,read_customers,read_products
+    depends_on:
+      - db
+      - redis
+
+  worker:
+    build: .
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    volumes:
+      - .:/app
+    environment:
+      - DATABASE_URL=postgresql://churnuser:churnpassword@db:5432/churndb
+      - REDIS_URL=redis://redis:6379/0
+      - CREDENTIALS_ENCRYPTION_KEY=gI1C_Vp9f0hP3L4TzS0A8jM2BvX7wN9kH3rZ6xQ4uLw=
+    depends_on:
+      - db
+      - redis
+
+volumes:
+  postgres_data:
