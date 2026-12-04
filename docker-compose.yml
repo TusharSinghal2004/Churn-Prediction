@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:15
@@ -7,48 +5,102 @@ services:
       POSTGRES_USER: churnuser
       POSTGRES_PASSWORD: churnpassword
       POSTGRES_DB: churndb
-    ports:
-      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U churnuser -d churndb"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7
-    ports:
-      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
   api:
     build: .
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
     volumes:
-      - .:/app
+      - chroma_data:/app/.chroma
+      - store_models:/app/models/stores
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - DATABASE_URL=postgresql://churnuser:churnpassword@db:5432/churndb
       - REDIS_URL=redis://redis:6379/0
-      - JWT_SECRET_KEY=supersecretkey123
-      - CREDENTIALS_ENCRYPTION_KEY=gI1C_Vp9f0hP3L4TzS0A8jM2BvX7wN9kH3rZ6xQ4uLw=
-      - SHOPIFY_CLIENT_ID=test
-      - SHOPIFY_CLIENT_SECRET=test
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:?Set CREDENTIALS_ENCRYPTION_KEY in .env}
+      - SHOPIFY_CLIENT_ID=${SHOPIFY_CLIENT_ID:-}
+      - SHOPIFY_CLIENT_SECRET=${SHOPIFY_CLIENT_SECRET:-}
       - SHOPIFY_API_VERSION=2024-01
       - SHOPIFY_SCOPES=read_orders,read_customers,read_products
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+      - LLM_MODEL=${LLM_MODEL:-llama3.2:3b}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-nomic-embed-text}
+      - PLAYBOOK_DIR=/app/playbooks
+      - CHROMA_DIR=/app/.chroma
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   worker:
-    build: .
+    image: ${COMPOSE_PROJECT_NAME}-api
+    pull_policy: never
     command: celery -A app.worker.celery_app worker --loglevel=info
     volumes:
-      - .:/app
+      - store_models:/app/models/stores
     environment:
       - DATABASE_URL=postgresql://churnuser:churnpassword@db:5432/churndb
       - REDIS_URL=redis://redis:6379/0
-      - CREDENTIALS_ENCRYPTION_KEY=gI1C_Vp9f0hP3L4TzS0A8jM2BvX7wN9kH3rZ6xQ4uLw=
+      - CREDENTIALS_ENCRYPTION_KEY=${CREDENTIALS_ENCRYPTION_KEY:?Set CREDENTIALS_ENCRYPTION_KEY in .env}
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    image: ${COMPOSE_PROJECT_NAME}-api
+    pull_policy: never
+    command: celery -A app.worker.celery_app beat --loglevel=info
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:0.13.1
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  frontend:
+    build: ./frontend
+    environment:
+      CHURN_API_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
+  store_models:
+  ollama_models:
   postgres_data:
+  chroma_data:

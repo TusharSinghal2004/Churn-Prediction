@@ -26,7 +26,7 @@ def setup_db():
 def test_tenant_isolation():
     res_a = client.post("/api/v1/auth/register", json={
         "email": "a@tenant.com",
-        "password": "pass",
+        "password": "test-password-123",
         "tenant_name": "Tenant A"
     })
     assert res_a.status_code == 200
@@ -34,7 +34,7 @@ def test_tenant_isolation():
     
     res_b = client.post("/api/v1/auth/register", json={
         "email": "b@tenant.com",
-        "password": "pass",
+        "password": "test-password-123",
         "tenant_name": "Tenant B"
     })
     assert res_b.status_code == 200

@@ -4,6 +4,16 @@ from app.main import app
 from app.database import Base, engine
 from sqlalchemy.orm import sessionmaker
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from app.database import get_db
+
+def override_get_db():
+    try:
+        db = TestingSessionLocal()
+        yield db
+    finally:
+        db.close()
+
+app.dependency_overrides[get_db] = override_get_db
 from app.models import Tenant, Store, User, ModelRun, Prediction, SyncJob, Order
 from app.auth import get_password_hash, create_access_token
 import json
@@ -32,7 +42,7 @@ def client_with_token(db):
     
     import uuid
     email = f"test_{uuid.uuid4().hex[:6]}@evidence.com"
-    u = User(email=email, password_hash=get_password_hash("pass"), tenant_id=t.id)
+    u = User(email=email, password_hash=get_password_hash("test-password-123"), tenant_id=t.id)
     db.add(u)
     db.commit()
     db.refresh(u)
@@ -47,14 +57,14 @@ def test_rate_limit_429(client_with_token):
     for _ in range(5):
         res = client.post("/api/v1/auth/register", json={
             "email": f"dummy{_}@example.com",
-            "password": "pass",
+            "password": "test-password-123",
             "tenant_name": "Dummy"
         })
     
     # The 6th should 429
     res_429 = client.post("/api/v1/auth/register", json={
         "email": "dummy6@example.com",
-        "password": "pass",
+        "password": "test-password-123",
         "tenant_name": "Dummy"
     })
     
@@ -100,6 +110,7 @@ def test_csv_upload_and_evidence(client_with_token, db, monkeypatch):
     assert res_map.status_code == 200
     store_id = res_map.json()["store_id"]
     
+    db.expire_all()
     # Assert orders were written to DB
     orders = db.query(Order).filter(Order.store_id == store_id).all()
     assert len(orders) == 3

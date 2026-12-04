@@ -12,6 +12,14 @@ from typing import Optional
 
 router = APIRouter()
 
+
+@router.get("/playbooks")
+def list_playbooks(tenant: Tenant = Depends(get_current_tenant)):
+    from pathlib import Path
+    import os
+    directory = Path(os.getenv("PLAYBOOK_DIR", "playbooks"))
+    return {"playbooks": [{"name": path.stem.replace("_", " "), "content": path.read_text(encoding="utf-8")} for path in sorted(directory.glob("*.md"))]}
+
 def get_store_or_404(store_id: int, db: Session, tenant: Tenant):
     store = db.query(Store).filter(Store.id == store_id, Store.tenant_id == tenant.id).first()
     if not store:
@@ -181,6 +189,8 @@ def get_customer_detail(store_id: int, customer_id: str, db: Session = Depends(g
     pred = None
     if model_run:
         pred = db.query(Prediction).filter(Prediction.model_run_id == model_run.id, Prediction.customer_id == customer_id).first()
+    if not orders and not pred:
+        raise HTTPException(status_code=404, detail="Customer not found")
         
     return {
         "customer_id": customer_id,

@@ -4,15 +4,22 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.database import get_db
 from app.models import User, Tenant
 from app.auth import verify_password, get_password_hash, create_access_token
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from app.rate_limit import limiter
 
 router = APIRouter()
 
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str
-    tenant_name: str
+    password: str = Field(min_length=12, max_length=72)
+    tenant_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def password_byte_limit(cls, value):
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
 
 class Token(BaseModel):
     access_token: str

@@ -3,6 +3,8 @@ from cryptography.fernet import Fernet
 
 key = os.environ.get("CREDENTIALS_ENCRYPTION_KEY")
 if not key:
+    if os.getenv("APP_ENV") == "production":
+        raise RuntimeError("CREDENTIALS_ENCRYPTION_KEY is required in production")
     key = Fernet.generate_key().decode()
 
 fernet = Fernet(key.encode())

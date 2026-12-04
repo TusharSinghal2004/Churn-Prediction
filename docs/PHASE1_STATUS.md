@@ -1,3 +1,9 @@
+# Current verification status
+
+The current backend suite passes 21 tests, including real CSV ingestion and model training, persisted model artifacts, API retrieval, tenant-scoped customer erasure, invalid identities, and missing webhook verification secrets. The frontend production build and lint checks pass. A headless Edge smoke test also passes account creation, CSV upload, actual training, model evaluation, customer details, playbooks, and sign out. These checks do not establish production readiness or complete Shopify synchronization.
+
+The audit table and test output below are historical records from the earlier implementation. Their PASS labels do not override the outstanding connector and deployment work described in PHASE2_PLAN.md and SECURITY.md.
+
 # Phase 1 Verification and Audit Status
 
 | Item | PASS/FAIL | Evidence (Test Name / Details) |

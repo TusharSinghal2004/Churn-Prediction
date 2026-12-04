@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -7,6 +7,8 @@ import logging
 from app.routers import auth, api_v1, shopify, ui_endpoints
 import time
 from app.database import engine, Base
+from app.auth import get_current_tenant
+from sqlalchemy import text
 
 # Create tables if they don't exist (useful for tests/local dev)
 Base.metadata.create_all(bind=engine)
@@ -15,6 +17,8 @@ app = FastAPI(title="Churn Predictor API", version="1.1.0")
 
 import uuid
 import json
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field
 
 from slowapi.errors import RateLimitExceeded
 from app.rate_limit import limiter
@@ -34,7 +38,7 @@ def custom_rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, custom_rate_limit_exceeded_handler)
 
-ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
 app.add_middleware(
     CORSMiddleware,
@@ -62,18 +66,25 @@ async def security_and_logging_middleware(request: Request, call_next):
     
     # Body size limit
     if request.headers.get("content-length"):
-        if int(request.headers.get("content-length")) > MAX_BODY_SIZE:
+        try:
+            content_length = int(request.headers["content-length"])
+        except ValueError:
+            return JSONResponse(status_code=400, content={"error": "Invalid Content-Length"})
+        if content_length > MAX_BODY_SIZE:
             return JSONResponse(status_code=413, content={"error": "Payload too large"})
             
     try:
         response = await call_next(request)
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        logger.exception("Request failed: %s", req_id)
+        return JSONResponse(status_code=500, content={"error": "Internal server error", "request_id": req_id})
     process_time = time.time() - start_time
     response.headers["X-Process-Time"] = str(process_time)
     response.headers["X-Request-ID"] = req_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path.startswith("/api/") or request.url.path == "/explain":
+        response.headers["Cache-Control"] = "no-store"
     
     log_data = {
         "req_id": req_id,
@@ -95,7 +106,7 @@ def readiness_check():
     import redis
     db = SessionLocal()
     try:
-        db.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
     except Exception:
         return JSONResponse(status_code=503, content={"status": "database_error"})
     finally:
@@ -108,6 +119,62 @@ def readiness_check():
         return JSONResponse(status_code=503, content={"status": "redis_error"})
         
     return {"status": "ready"}
+
+class ExplainRequest(BaseModel):
+    profile: Dict[str, Any] = Field(..., description="Customer feature dict")
+    churn_prob: Optional[float] = Field(
+        None, ge=0.0, le=1.0, description="If omitted, model will be called"
+    )
+    shap_drivers: Optional[List[Dict[str, Any]]] = None
+
+class ExplainResponse(BaseModel):
+    churn_prob: float
+    risk_tier: str
+    summary: str
+    top_reasons: List[str]
+    recommended_playbook: str
+    recommended_action: str
+    expected_lift: str
+    confidence: str
+    top_drivers: List[Dict[str, Any]]
+
+@app.post("/explain", response_model=ExplainResponse, dependencies=[Depends(get_current_tenant)])
+def explain(req: ExplainRequest) -> ExplainResponse:
+    """
+    Explain a churn prediction and recommend a retention playbook.
+    """
+    try:
+        from src.explain import top_drivers, predict_single
+        from src.rag import explain_customer
+        prob = req.churn_prob
+        if prob is None:
+            prob = predict_single(req.profile)
+
+        drivers = req.shap_drivers or top_drivers(req.profile, top_k=5)
+        rag_out = explain_customer(req.profile, prob, drivers)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=500, detail=f"Model artifacts missing: {e}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Explain failed: {e}")
+
+    return ExplainResponse(
+        churn_prob=rag_out["churn_prob"],
+        risk_tier=rag_out["risk_tier"],
+        summary=rag_out.get("summary", ""),
+        top_reasons=rag_out.get("top_reasons", []),
+        recommended_playbook=rag_out.get("recommended_playbook", ""),
+        recommended_action=rag_out.get("recommended_action", ""),
+        expected_lift=rag_out.get("expected_lift", ""),
+        confidence=rag_out.get("confidence", "low"),
+        top_drivers=drivers,
+    )
+
+@app.post("/rag/reindex", dependencies=[Depends(get_current_tenant)])
+def rag_reindex() -> Dict[str, str]:
+    """Rebuild the Chroma index from playbooks/."""
+    from src.rag.vectorstore import build_vectorstore
+    build_vectorstore(force_rebuild=True)
+    return {"status": "reindexed"}
 
 @app.get("/")
 def redirect_to_dashboard():

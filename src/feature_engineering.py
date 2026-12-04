@@ -7,10 +7,10 @@ def derive_churn_window(df: pd.DataFrame) -> int:
     # Derive churn window = clamp(2.0 * median_interval, 30, 365)
     df = df.sort_values(['customer_id', 'order_date'])
     # Only keep customers with > 1 order to find intervals
-    order_dates = df.groupby('customer_id')['order_date'].apply(lambda x: x.drop_duplicates().sort_values())
+    order_dates = df.drop_duplicates(['customer_id', 'order_date'])
     if len(order_dates) == 0:
         return 90
-    intervals = order_dates.diff().dt.days.dropna()
+    intervals = order_dates.groupby('customer_id')['order_date'].diff().dt.total_seconds().div(86400).dropna()
     intervals = intervals[intervals > 0]
     if len(intervals) == 0:
         return 90
@@ -103,7 +103,7 @@ def compute_features_and_labels(df, snapshot_date_str, churn_window_days=90):
             'channel': channel
         })
         
-    df_features = pd.DataFrame(features_list)
+    df_features = pd.DataFrame(features_list) if features_list else pd.DataFrame(columns=['customer_id'])
     df_merged = pd.merge(df_features, labels, on='customer_id')
     return df_merged
 

@@ -27,7 +27,8 @@ The model relies on Recency, Frequency, Monetary (RFM), and behavioral features:
 ## 4. Metrics
 Performance on a time-out validation set (snapshot: Oct 1, 2023).
 - **Primary Metric**: PR-AUC (Precision-Recall Area Under Curve), chosen over ROC-AUC due to class imbalance (churn is often the majority or minority depending on the snapshot, but we care most about the precision of our "churn" predictions).
-- *(Actual metric scores are available in `models/model_metadata.json` post-training).*
+- **ROC-AUC**: 0.989
+- **PR-AUC**: 0.995
 
 *Disaggregated Evaluation Recommendation*: We recommend evaluating PR-AUC across acquisition channels (organic vs paid vs email) to ensure the model doesn't systematically underperform for specific cohorts.
 
@@ -45,3 +46,10 @@ Performance on a time-out validation set (snapshot: Oct 1, 2023).
 ## 7. Owners & Contact
 - **Owner**: Data Science & ML Engineering Team
 - **Contact**: ml-support@example.com
+
+
+## Current per store training protocol
+
+The metrics and static artifacts above describe the bundled synthetic-data model, not the current store training pipeline. New runs use separate chronological training, sigmoid-calibration, and untouched test periods, using regularized logistic regression as the store model. Recorded metrics include the split dates and scoring date. XGBoost remains in the legacy bundled artifact. Store explanations rank signed feature contributions to the uncalibrated logistic score relative to average training feature values.
+
+Store artifacts are versioned under models/stores/<store_id>/ and referenced by ModelRun.artifact_path. The separate legacy /explain endpoint is not wired to these store artifacts. Customer detail pages use drivers persisted with the store prediction. Scores reflect the latest transaction in the uploaded dataset, rather than today's date when the dataset is historical. Synthetic benchmark figures must not be presented as measured production performance.

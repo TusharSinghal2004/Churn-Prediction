@@ -147,11 +147,18 @@ async def shopify_webhook(request: Request, db: Session = Depends(get_db)):
     
     # Verify HMAC before parsing JSON
     secret = os.environ.get("SHOPIFY_CLIENT_SECRET", "")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Shopify webhook verification is not configured")
     computed_hmac = base64.b64encode(hmac.new(secret.encode('utf-8'), raw_body, hashlib.sha256).digest()).decode('utf-8')
     if not hmac.compare_digest(computed_hmac, hmac_header):
         raise HTTPException(status_code=401, detail="Webhook HMAC verification failed")
         
-    payload = json.loads(raw_body.decode('utf-8'))
+    try:
+        payload = json.loads(raw_body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="Invalid webhook JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Webhook payload must be an object")
     
     from app.worker import process_shopify_webhook
     process_shopify_webhook.delay(topic, shop_domain, payload)

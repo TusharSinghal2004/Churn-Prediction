@@ -68,7 +68,7 @@ class ShopifyClient:
         try:
             resp = httpx.post(url, json=payload, timeout=10.0)
             if resp.status_code != 200:
-                logger.error(f"Failed to refresh token for store {self.store.id}: {resp.text}")
+                logger.error("Token refresh failed for store %s (HTTP %s)", self.store.id, resp.status_code)
                 self._mark_error()
                 return
 
@@ -110,6 +110,7 @@ class ShopifyClient:
         
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         
+        kwargs.setdefault("timeout", 30.0)
         resp = httpx.request(method, url, headers=headers, **kwargs)
         
         if resp.status_code == 401 and not retried and self.store.token_type == "expiring":

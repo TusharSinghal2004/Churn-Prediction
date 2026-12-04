@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import Depends, HTTPException, status
@@ -9,9 +10,15 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .models import User, Tenant
 
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "fallback-secret-for-tests-only")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
+if not SECRET_KEY:
+    if os.getenv("APP_ENV") == "production":
+        raise RuntimeError("JWT_SECRET_KEY is required in production")
+    SECRET_KEY = secrets.token_urlsafe(48)
+if os.getenv("APP_ENV") == "production" and len(SECRET_KEY) < 32:
+    raise RuntimeError("JWT_SECRET_KEY must contain at least 32 characters in production")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7 # 7 days
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login")
@@ -45,10 +52,11 @@ def get_current_user(request: Request, token: str = Depends(oauth2_scheme), db: 
         user_id: str = payload.get("sub")
         if user_id is None:
             raise credentials_exception
-    except JWTError:
+        user_id = int(user_id)
+    except (JWTError, ValueError, TypeError):
         raise credentials_exception
         
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
         
